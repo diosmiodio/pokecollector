@@ -43,3 +43,22 @@ export function formatSelectedCurrency(amount, currency, rate, locale = 'en') {
     return `${code} ${converted.toFixed(2)}`
   }
 }
+
+// Price bounds are typed in the selected currency, so compare them with the
+// amount shown on screen: converted and rounded like formatSelectedCurrency.
+// Without a rate that amount is unknown, so no price matches a bound.
+export function createPriceRangeMatcher(min, max, currency, rate) {
+  if (!min && !max) return () => true
+  const numericRate = Number(rate)
+  if (!Number.isFinite(numericRate) || numericRate <= 0) return () => false
+
+  const minimum = min ? parseFloat(min) : -Infinity
+  const maximum = max ? parseFloat(max) : Infinity
+  const { maximumFractionDigits } = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+  // Intl and toFixed round half cents differently, so round with Intl here too.
+  const rounded = new Intl.NumberFormat('en', { maximumFractionDigits, useGrouping: false })
+  return (eurAmount) => {
+    const displayed = Number(rounded.format(eurAmount * numericRate))
+    return !(displayed < minimum || displayed > maximum)
+  }
+}

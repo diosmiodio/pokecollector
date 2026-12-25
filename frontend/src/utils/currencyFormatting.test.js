@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currencySymbolFor, formatSelectedCurrency, rateForSelectedCurrency } from './currencyFormatting'
+import { createPriceRangeMatcher, currencySymbolFor, formatSelectedCurrency, rateForSelectedCurrency } from './currencyFormatting'
 
 describe('selected-currency formatting', () => {
   it('uses Intl formatting for each selected currency', () => {
@@ -54,5 +54,46 @@ describe('selected-currency formatting', () => {
       currencyDisplay: 'symbol',
     }).formatToParts(0).find((part) => part.type === 'currency')?.value
     expect(currencySymbolFor('CAD', 'en')).toBe(expected)
+  })
+})
+
+describe('price range in the selected currency', () => {
+  it('compares the typed bounds with the converted price', () => {
+    // EUR 12.50 is shown as $13.75.
+    expect(createPriceRangeMatcher('13', '', 'USD', 1.1)(12.5)).toBe(true)
+    expect(createPriceRangeMatcher('14', '', 'USD', 1.1)(12.5)).toBe(false)
+    expect(createPriceRangeMatcher('', '14', 'USD', 1.1)(12.5)).toBe(true)
+    expect(createPriceRangeMatcher('', '13', 'USD', 1.1)(12.5)).toBe(false)
+  })
+
+  it.each([
+    [12.5, 'USD', 1.0835, '$13.54', '13.54'],
+    [1.5, 'USD', 1.17, '$1.76', '1.76'],
+    [12.5, 'JPY', 163.21, '¥2,040', '2040'],
+    [12.5, 'EUR', 1, '€12.50', '12.5'],
+  ])('includes a price that is displayed exactly at the bound (EUR %d in %s at %d)', (price, currency, rate, displayed, bound) => {
+    expect(formatSelectedCurrency(price, currency, rate, 'en')).toBe(displayed)
+    expect(createPriceRangeMatcher(bound, bound, currency, rate)(price)).toBe(true)
+  })
+
+  it('compares amounts of 1,000 and more', () => {
+    // EUR 12.50 is shown as ¥2,040.
+    expect(createPriceRangeMatcher('2000', '', 'JPY', 163.21)(12.5)).toBe(true)
+    expect(createPriceRangeMatcher('', '100', 'JPY', 163.21)(12.5)).toBe(false)
+  })
+
+  it('treats a card without a price as zero', () => {
+    expect(createPriceRangeMatcher('1', '', 'USD', 1.1)(0)).toBe(false)
+    expect(createPriceRangeMatcher('', '1', 'USD', 1.1)(0)).toBe(true)
+  })
+
+  it('matches no price while the exchange rate is unavailable', () => {
+    expect(createPriceRangeMatcher('1', '', 'USD', null)(12.5)).toBe(false)
+    expect(createPriceRangeMatcher('', '99', 'USD', null)(12.5)).toBe(false)
+  })
+
+  it('matches every price without bounds', () => {
+    expect(createPriceRangeMatcher('', '', 'USD', 1.1)(12.5)).toBe(true)
+    expect(createPriceRangeMatcher('', '', 'USD', null)(12.5)).toBe(true)
   })
 })

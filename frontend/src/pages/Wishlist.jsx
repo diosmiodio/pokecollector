@@ -9,6 +9,7 @@ import TabNav from '../components/TabNav'
 import toast from 'react-hot-toast'
 import { resolveCardImageUrl } from '../utils/imageUrl'
 import { getEffectiveCardPrice } from '../utils/prices'
+import { createPriceRangeMatcher } from '../utils/currencyFormatting'
 import { invalidateCardState, invalidateTcgdexFilterLanguages } from '../utils/queryInvalidation'
 import { tcgdexLanguageLabel } from '../utils/tcgdexLanguages'
 import { useDynamicFilterUrlState } from '../hooks/useDynamicFilterUrlState'
@@ -161,7 +162,7 @@ function WishlistCardModal({ item, onClose, onAddToCollection, onRemove }) {
 }
 
 export default function Wishlist() {
-  const { t, formatPrice, pricePrimaryField } = useSettings()
+  const { t, formatPrice, pricePrimaryField, currency, exchangeRate } = useSettings()
   const confirmDialog = useConfirmDialog()
   const [editingId, setEditingId] = useState(null)
   const [selectedItem, setSelectedItem] = useState(null)
@@ -228,12 +229,12 @@ export default function Wishlist() {
   const hasActiveFilters = filterSet || filterRarity || filterMinPrice || filterMaxPrice || filterHasAlert
 
   const filtered = useMemo(() => {
+    const matchesPriceRange = createPriceRangeMatcher(filterMinPrice, filterMaxPrice, currency, exchangeRate)
     let result = items.filter(item => {
       const price = getEffectiveCardPrice(item.card, null, pricePrimaryField)
       if (filterSet && item.card?.set_ref?.id !== filterSet) return false
       if (filterRarity && item.card?.rarity !== filterRarity) return false
-      if (filterMinPrice && (price == null || price < parseFloat(filterMinPrice))) return false
-      if (filterMaxPrice && (price == null || price > parseFloat(filterMaxPrice))) return false
+      if (!matchesPriceRange(price)) return false
       if (filterHasAlert && !item.price_alert_above && !item.price_alert_below) return false
       return true
     })
@@ -252,7 +253,7 @@ export default function Wishlist() {
     })
 
     return result
-  }, [items, filterSet, filterRarity, filterMinPrice, filterMaxPrice, filterHasAlert, sortBy, sortOrder, pricePrimaryField])
+  }, [items, filterSet, filterRarity, filterMinPrice, filterMaxPrice, filterHasAlert, sortBy, sortOrder, pricePrimaryField, currency, exchangeRate])
 
   return (
     <div className="space-y-4 pb-2">

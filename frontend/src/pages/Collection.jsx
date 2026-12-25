@@ -33,6 +33,7 @@ import { normalizeTcgdexLanguage, tcgdexLanguageLabel } from '../utils/tcgdexLan
 import { invalidateCardState, invalidateCollectionPhotoState, invalidateTcgdexFilterLanguages } from '../utils/queryInvalidation'
 import { useVisibleTcgdexLanguages } from '../hooks/useVisibleTcgdexLanguages'
 import { formatMoneyInputValue, parseMoneyInputValue } from '../utils/moneyInput'
+import { createPriceRangeMatcher } from '../utils/currencyFormatting'
 import { useDynamicFilterUrlState } from '../hooks/useDynamicFilterUrlState'
 import CollectionFilterPanel from '../components/CollectionFilterPanel'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
@@ -1079,7 +1080,7 @@ export function CollectionEditModal({ item, onClose }) {
 }
 
 export default function Collection() {
-  const { t, settings, formatPrice, pricePrimaryField, currency } = useSettings()
+  const { t, settings, formatPrice, pricePrimaryField, currency, exchangeRate } = useSettings()
   const visibleLanguages = useVisibleTcgdexLanguages()
   const [viewMode, setViewMode] = useState('grid')
   const [editingCollectionItem, setEditingCollectionItem] = useState(null) // for CollectionEditModal
@@ -1299,6 +1300,7 @@ export default function Collection() {
   const hasActiveFilters = filterRarity || filterCondition || filterVariant || filterPrintingDetail || filterSet || filterType || filterCategories.length > 0 || filterSubtypes.length > 0 || filterLegality || filterLang || filterMinPrice || filterMaxPrice || filterDuplicates || filterListMembership || ruleText.trim()
 
   const filtered = useMemo(() => {
+    const matchesPriceRange = createPriceRangeMatcher(filterMinPrice, filterMaxPrice, currency, exchangeRate)
     let result = items.filter(item => {
       const card = item.card
       const marketPrice = getEffectivePrice(card, item.variant)
@@ -1322,8 +1324,7 @@ export default function Collection() {
       }
       if (filterLegality === 'standard' && !item.standard_legal) return false
       if (filterLang && item.lang !== filterLang) return false
-      if (filterMinPrice && marketPrice < parseFloat(filterMinPrice)) return false
-      if (filterMaxPrice && marketPrice > parseFloat(filterMaxPrice)) return false
+      if (!matchesPriceRange(marketPrice)) return false
       if (filterDuplicates && item.quantity < 2) return false
       if (!collectionItemMatchesListMembership(item, filterListMembership)) return false
       if (searchText) {
@@ -1366,7 +1367,7 @@ export default function Collection() {
     })
 
     return result
-  }, [items, filterRarity, filterCondition, filterVariant, filterPrintingDetail, filterSet, filterType, filterCategories, filterSubtypes, filterLegality, filterLang, filterMinPrice, filterMaxPrice, filterDuplicates, filterListMembership, searchText, sortBy, sortOrder, pricePrimaryField])
+  }, [items, filterRarity, filterCondition, filterVariant, filterPrintingDetail, filterSet, filterType, filterCategories, filterSubtypes, filterLegality, filterLang, filterMinPrice, filterMaxPrice, filterDuplicates, filterListMembership, searchText, sortBy, sortOrder, pricePrimaryField, currency, exchangeRate])
 
   const bulkRemoval = useBulkRemoval({
     items: filtered, kind: 'collection', scopeKey: 'collection', t,

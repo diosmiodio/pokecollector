@@ -82,11 +82,14 @@ purchase prices are stored in EUR; TCGPlayer values are stored in USD. The backe
 synchronizes EUR- and USD-based exchange-rate sets and currency metadata into a
 shared per-installation database cache, which supports offline conversion with the
 last saved rates. Wishlist thresholds are entered and displayed in the selected
-currency, then converted to EUR for storage and comparison. Exports and Telegram
-use the same cached conversion; when no rate has ever been synced, they show the
-selected currency as unavailable rather than displaying an EUR/USD amount. The
-Supporters panel is the only exception: historical donation totals stay in their
-recorded currencies so they are not presented as exact converted gift amounts.
+currency, then converted to EUR for storage and comparison. Collection and
+Wishlist price filters also use the selected currency and compare with the
+displayed market price of one copy; without a rate, no card matches them.
+Exports and Telegram use the same cached conversion; when no rate has ever been
+synced, they show the selected currency as unavailable rather than displaying an
+EUR/USD amount. The Supporters panel is the only exception: historical donation
+totals stay in their recorded currencies so they are not presented as exact
+converted gift amounts.
 
 ## Auth Flow
 
