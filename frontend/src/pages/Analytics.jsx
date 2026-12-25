@@ -14,7 +14,7 @@ import {
 import { useSettings } from '../contexts/SettingsContext'
 import { CollectionCardIdentity, CollectionCardRow, OwnPhotoOverlayBadge, showsOwnPhoto, useCollectionPhotoUrl } from '../components/CollectionCardImage'
 import { CardModal } from '../components/CardItem'
-import { format, parseISO } from 'date-fns'
+import { format } from 'date-fns'
 import clsx from 'clsx'
 import PeriodSelector, { CARD_PERIODS, PERIOD_DAYS } from '../components/PeriodSelector'
 import AnalyticsSectionNav from '../components/AnalyticsSectionNav'
@@ -22,6 +22,7 @@ import toast from 'react-hot-toast'
 import { hasCatalogueImage, resolveCardImageUrl } from '../utils/imageUrl'
 import MoneyInput from '../components/MoneyInput'
 import { parseMoneyInputValue } from '../utils/moneyInput'
+import { parseServerTime } from '../utils/serverTime'
 import { tcgdexLanguageLabel } from '../utils/tcgdexLanguages'
 import CardGroupSection from '../components/CardGroupSection'
 import WindowedCardGrid from '../components/WindowedCardGrid'
@@ -38,7 +39,7 @@ function CustomTooltip({ active, payload, label, formatPrice }) {
   if (active && payload && payload.length) {
     return (
       <div className="bg-bg-surface border border-border rounded-lg p-3 text-sm shadow-xl">
-        <p className="text-text-muted mb-1">{label}</p>
+        <p className="text-text-muted mb-1">{payload[0]?.payload?.tooltipLabel || label}</p>
         {payload.map((entry, i) => (
           <p key={i} style={{ color: entry.color }} className="font-medium">
             {entry.name}: {typeof entry.value === 'number' ? formatPrice(entry.value) : entry.value}
@@ -248,14 +249,18 @@ export default function Analytics() {
     { key: 'investment', label: t('analytics.investment'), icon: Activity },
   ]
 
-  const chartData = investmentData.map(s => ({
-    date: format(parseISO(s.date), 'MMM d'),
-    value: s.value,
-    cost: s.cost,
-    pnl: s.pnl,
-    legacy: Boolean(s.legacy),
-    legacyLabel: t('home.legacySnapshot'),
-  }))
+  const chartData = investmentData.map(s => {
+    const snapshotDate = parseServerTime(s.date)
+    return {
+      date: format(snapshotDate, 'MMM d'),
+      tooltipLabel: format(snapshotDate, 'MMM d, HH:mm'),
+      value: s.value,
+      cost: s.cost,
+      pnl: s.pnl,
+      legacy: Boolean(s.legacy),
+      legacyLabel: t('home.legacySnapshot'),
+    }
+  })
 
   // Investment summary
   const latestSnapshot = investmentData.length > 0 ? investmentData[investmentData.length - 1] : null

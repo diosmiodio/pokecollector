@@ -518,6 +518,10 @@ The AI/Card Scanner section in `pages/Settings.jsx` shows **Share scanner diagno
 
 `frontend/src/api/client.js` is the central Axios client.
 
+Most API timestamps are UTC without a zone suffix. Parse them with
+`parseServerTime` (`src/utils/serverTime.js`) before formatting, so dates and
+times appear in the browser's time zone.
+
 Notable frontend API bindings include:
 
 - auth mode and force-password endpoints

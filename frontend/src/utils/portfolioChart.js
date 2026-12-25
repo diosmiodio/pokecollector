@@ -1,4 +1,5 @@
-import { format, parseISO } from 'date-fns'
+import { format } from 'date-fns'
+import { parseServerTime } from './serverTime'
 
 export const PORTFOLIO_PERIODS = [
   { key: '1W', label: '1W', apiPeriod: '1w' },
@@ -16,11 +17,12 @@ export function mapPortfolioChartData(data, period, legacyLabel) {
   const dateFormat = formatByPeriod[period] || 'dd.MM.'
 
   return (data || []).map(snapshot => {
-    const snapshotDate = parseISO(snapshot.date)
+    const snapshotDate = parseServerTime(snapshot.date)
     return {
       ...snapshot,
       date: format(snapshotDate, dateFormat),
-      tooltipLabel: period === '1W'
+      // The API picks these points per UTC day, so two can fall on one local day.
+      tooltipLabel: ['1W', '1M'].includes(period)
         ? format(snapshotDate, 'EEE dd.MM HH:mm')
         : format(snapshotDate, dateFormat),
       legacy: Boolean(snapshot.legacy),
