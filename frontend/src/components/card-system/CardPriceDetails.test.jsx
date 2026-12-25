@@ -1,17 +1,30 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import CardPriceDetails, { cardmarketPriceBreakdown, tcgplayerPriceBreakdown } from './CardPriceDetails'
+
+const state = vi.hoisted(() => ({ language: 'en' }))
 
 vi.mock('../../contexts/SettingsContext', () => ({
   useSettings: () => ({
     t: key => key,
+    language: state.language,
     formatPrice: value => `DKK ${Number(value).toFixed(2)}`,
     formatUsdPrice: value => `DKK ${Number(value).toFixed(2)}`,
     pricePrimary: 'trend',
     pricePrimaryField: 'price_trend',
   }),
+}))
+
+// Charts have no size without a browser, so expose the date labels directly.
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }) => children,
+  AreaChart: ({ children }) => createElement('svg', null, children),
+  Area: () => null,
+  YAxis: () => null,
+  XAxis: ({ tickFormatter }) => createElement('text', { 'data-axis-date': tickFormatter('2026-12-24') }),
+  Tooltip: ({ labelFormatter }) => createElement('text', { 'data-tooltip-date': labelFormatter('2026-12-24') }),
 }))
 
 const card = {
@@ -33,10 +46,11 @@ const card = {
   cardmarket_products: [{ product_id: 12345, variant: 'Holo' }],
 }
 
-function renderPriceDetails(props = {}) {
+function renderPriceDetails(props = {}, priceHistory) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
+  if (priceHistory) queryClient.setQueryData(['price-history', props.card.id], priceHistory)
   return renderToStaticMarkup(createElement(
     QueryClientProvider,
     { client: queryClient },
@@ -93,6 +107,30 @@ describe('CardPriceDetails', () => {
 
     expect(markup).toContain('DKK 12.34')
     expect(markup).not.toContain('DKK 0.00')
+  })
+})
+
+describe('price history dates', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    state.language = 'en'
+  })
+
+  it.each([
+    ['en', 'America/Los_Angeles', '12/24', 'Dec 24, 2026'],
+    ['de', 'America/Los_Angeles', '24.12.', '24. Dez. 2026'],
+    ['fr', 'Pacific/Auckland', '24/12', '24 déc. 2026'],
+    ['not_a_locale', 'America/Los_Angeles', '12/24', 'Dec 24, 2026'],
+  ])('shows the stored day in the app language (%s, %s)', (language, timeZone, axisDate, tooltipDate) => {
+    vi.stubEnv('TZ', timeZone)
+    state.language = language
+    const markup = renderPriceDetails(
+      { card: { ...card, id: 'swsh12-138' } },
+      [{ date: '2026-12-24', price_trend: 16.23 }],
+    )
+
+    expect(markup).toContain(`data-axis-date="${axisDate}"`)
+    expect(markup).toContain(`data-tooltip-date="${tooltipDate}"`)
   })
 })
 

@@ -42,8 +42,18 @@ export function tcgplayerPriceBreakdown(card) {
   ].filter(Boolean)
 }
 
+// History dates are calendar days without a time zone. JavaScript reads them as
+// midnight UTC, so format them in UTC as well to keep their day. The saved
+// language is not validated and may be malformed, so fall back to English.
+function formatHistoryDate(value, language, options) {
+  const date = new Date(value)
+  const utcOptions = { ...options, timeZone: 'UTC' }
+  try { return date.toLocaleDateString(language, utcOptions) }
+  catch { return date.toLocaleDateString('en', utcOptions) }
+}
+
 export default function CardPriceDetails({ card, variant = 'Normal', summary = null }) {
-  const { t, formatPrice, formatUsdPrice, pricePrimary, pricePrimaryField } = useSettings()
+  const { t, language, formatPrice, formatUsdPrice, pricePrimary, pricePrimaryField } = useSettings()
   const cardIdForHistory = card?.card_id || (typeof card?.id === 'string' ? card.id : null)
   const { data: priceHistory = [] } = useQuery({
     queryKey: ['price-history', cardIdForHistory],
@@ -158,7 +168,7 @@ export default function CardPriceDetails({ card, variant = 'Normal', summary = n
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 10, fill: '#606078' }}
-                  tickFormatter={date => { try { return new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) } catch { return '' } }}
+                  tickFormatter={date => formatHistoryDate(date, language, { day: '2-digit', month: '2-digit' })}
                   axisLine={false}
                   tickLine={false}
                   minTickGap={30}
@@ -178,7 +188,7 @@ export default function CardPriceDetails({ card, variant = 'Normal', summary = n
                     borderRadius: '0.75rem',
                     fontSize: '0.75rem',
                   }}
-                  labelFormatter={date => new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  labelFormatter={date => formatHistoryDate(date, language, { day: '2-digit', month: 'short', year: 'numeric' })}
                   formatter={value => { try { return [formatPrice(Number(value)), historyPriceLabel] } catch { return ['', ''] } }}
                 />
                 <Area
