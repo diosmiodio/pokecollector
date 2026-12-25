@@ -1341,6 +1341,35 @@ test('trade history opens a prefilled edit draft and submits immutable values', 
   expect(payload.incoming[0]).not.toHaveProperty('value_per_card')
 })
 
+test('new trade cards are prefilled and saved with the selected price type', async ({ page }) => {
+  await page.route('**/api/settings/', route => route.fulfill({
+    json: { language: 'en', currency: 'EUR', price_primary: 'low' },
+  }))
+  await page.route('**/api/cards/search?**', route => route.fulfill({
+    json: { data: [card(20)], total_count: 1 },
+  }))
+  await page.goto('/trades')
+  const values = page.locator('input[type="number"][placeholder="0.00"]')
+
+  await expect(page.getByText('€4.00')).toBeVisible()
+  await page.getByRole('button', { name: 'Add' }).first().click()
+  await expect(values).toHaveValue('4.00')
+
+  await page.getByPlaceholder('Search cards to receive').fill('Visual')
+  await expect(page.getByText('€23.00')).toBeVisible()
+  await page.getByRole('button', { name: 'Add' }).last().click()
+  await expect(values.nth(1)).toHaveValue('23.00')
+
+  const createRequest = page.waitForRequest(request => (
+    request.method() === 'POST' && request.url().endsWith('/api/trades/?price_field=price_low')
+  ))
+  await page.locator('#trade-finalize').getByRole('button', { name: 'Save trade' }).click()
+  const payload = (await createRequest).postDataJSON()
+
+  expect(payload.outgoing[0]).toMatchObject({ collection_item_id: collection[0].id, value_per_card: 4 })
+  expect(payload.incoming[0]).toMatchObject({ value_per_card: 23 })
+})
+
 test('Deck editor presents a segmented gallery and keyboard-navigable viewer', async ({ page }) => {
   await page.goto('/decks/1')
   await expect(page.getByLabel('Deck composition').first()).toBeVisible()

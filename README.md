@@ -570,7 +570,7 @@ container-level behavior.
 
 ### Cardmarket price fields
 
-Card prices come from the TCGdex API's Cardmarket price data and are stored in EUR. The selected primary price controls collection totals, dashboard values, analytics, binders, social stats, exports, and alerts. Currency conversion is display-only when USD is selected.
+Card prices come from the TCGdex API's Cardmarket price data and are stored in EUR. The selected primary price controls collection totals, dashboard values, analytics, binders, new trades, social stats, exports, and alerts. Saved trades keep the values they were recorded with. Currency conversion is display-only when USD is selected.
 
 | Option | Cardmarket field | Meaning |
 |--------|------------------|---------|
